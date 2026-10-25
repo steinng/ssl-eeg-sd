@@ -1,5 +1,7 @@
 # ssl-eeg-sd
 
+[UNDER CONSTRUCTION]
+
 This repository contains code for performing experiments described in
 
 S. Gudmundsson. Self-supervised learning of EEG features for seizure detection. SPMB 2026.
