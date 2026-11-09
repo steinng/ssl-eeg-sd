@@ -1,0 +1,20 @@
+# Local files
+config.ini
+
+# Operating System and Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Compiled and build files
+__pycache__/
+*.py[cod]
+
+# Distribution / packaging
+bin/
+build/
+lib/
+lib64/
+
+# Datasets
+data/
