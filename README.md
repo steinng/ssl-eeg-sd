@@ -1,10 +1,10 @@
 # ssl-eeg-sd
 
-[UNDER CONSTRUCTION]
-
-This repository contains code for performing experiments described in
+This repository contains code for performing the experiments described in
 
 S. Gudmundsson. Self-supervised learning of EEG features for seizure detection. SPMB 2026.
+
+The experiments described in the paper were performed on a desktop with 128 GB of RAM and an NVIDIA 5090 GPU.
 
 ### Data pre-processing
 Pre-processing EDF and annotation files with code in the Jupyter notebook ```preprocess_eeg.ipynb```
@@ -12,48 +12,50 @@ Pre-processing EDF and annotation files with code in the Jupyter notebook ```pre
 Modify path definitions in ```config.ini```
 
 ### Self-supervised training on TUSZ 
-Note that default parameter settings may not be optimal for this scenario
-
 ```
-python ssl_train.py --conv-blocks 64-128-1024 --epochs 100 --ssl-trainset tusz --num-workers 4 --checkpoint-freq 50 --eval-freq 50
+python ssl_train.py --conv-blocks 64-128-1024 --epochs 100 --ssl-trainset tuh_eeg --checkpoint-freq 50 --eval-freq 25
 ```
 
 ### Evaluation on TUSZ using linear probing
 
+A classification threshold of 0.6 was determined by maximizing the F1-score on the validation set (not shown).
 ```
-python evaluate.py --dataset tusz-test
+python evaluate.py --dataset tusz-test --threshold 0.6
 ```
 
 Results:
 
 **Sample scoring**
-* Sensitivity : ...
-* Precision   : ...
-* F1-score    : ...
+* Sensitivity : 0.47
+* Precision   : 0.62
+* F1-score    : 0.44
 
 **Event scoring**
-* Sensitivity : ...
-* Precision   : ...
-* F1-score    : ...
-* FP/24h      : ...
+* Sensitivity : 0.75
+* Precision   : 0.59
+* F1-score    : 0.56
+* FP/24h      : 28.93 (1.21 FP/h)
 
 ### Supervised learning
-Baseline supervised classifier trained on TUSZ
+Baseline supervised classifier trained on TUSZ.
 
 ```
-python supervised_train.py --conv-blocks 64-128-256 --epochs 200 --class-balance 0
-python evaluate.py --dataset tusz-test --mode supervised --model-dir sl_checkpoints
+python supervised_train.py --conv-blocks 64-128-256 --epochs 100 --class-balance 1
+```
+A classification threshold of 0.75 was determined by maximizing the F1-score on the validation set (not shown).
+```
+python evaluate.py --dataset tusz-test --mode supervised --model-dir sl_checkpoints --threshold 0.75
 ```
 
-Results:
+Results (patient-based average):
 
 **Sample scoring**
-* Sensitivity : ...
-* Precision   : ...
-* F1-score    : ...
+* Sensitivity : 0.38
+* Precision   : 0.61
+* F1-score    : 0.40
 
 **Event scoring**
-* Sensitivity : ...
-* Precision   : ...
-* F1-score    : ...
-* FP/24h      : ...
+* Sensitivity : 0.78
+* Precision   : 0.60
+* F1-score    : 0.60
+* FP/24h      : 22.68 (0.95 FP/h)
