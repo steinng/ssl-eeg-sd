@@ -72,6 +72,8 @@ def get_arguments():
                         choices=['cuda','mps','cpu'],
                         help='device to use for training / evaluation')
     parser.add_argument("--verbose", type=int, default=1)
+    parser.add_argument("--cache-size", type=float, default=50E9,
+                        help="Maximum number of cached EEG samples (default 50E9)")
     return parser
 
 def get_config():
@@ -303,7 +305,7 @@ def main(args, config):
             train_dataset_linprobe = TUHDataset(os.path.join(config['datasets']['path_tusz'], 'train'), 'tusz', train_segments_tusz,
                                                 segment_duration=config.getfloat('eeg', 'segment_duration'), 
                                                 sampling_rate=config.getfloat('eeg', 'resampling_rate'),
-                                                random_crop=True, cache='inf')
+                                                random_crop=True, cache=args.cache_size)
             train_loader_linprobe = DataLoader(train_dataset_linprobe, batch_size=args.batch_size, shuffle=True,
                                                num_workers=0, sampler=sampler, generator=generator_linprobe)
 

@@ -43,14 +43,12 @@ class TUHDataset(Dataset):
         self.sampling_rate = sampling_rate
         self.random_crop = random_crop
         self.paired_mode = paired_mode
-        self.MAX_DISTANCE = torch.inf # Max distance between two "views" - TODO: Test systematically
+        self.MAX_DISTANCE = torch.inf # Max distance between two "views"
         self.transforms = transforms
         if cache is None:
             self.max_cache_size = 0
-        elif cache == 'inf':
-            self.max_cache_size = 50E9 # Number of elements (2 bytes per element)
         else:
-            self.max_cache_size = cache # Max number of samples stored in the cache on each worker
+            self.max_cache_size = cache # Max number of samples stored in the cache on each worker (2 bytes per EEG sample)
         self.cache_size = 0
         self.file_cache = {}
 
@@ -65,11 +63,9 @@ class TUHDataset(Dataset):
         istart = int(self.segments[idx][0]*self.sampling_rate) # Filename
         if self.dataset == 'tusz':
             label = label2class[self.segments[idx][3]]
-            #torch_file = edf_file[14:-4].replace('/','_') + f'_istart_{istart:d}_label{label:d}.pt'
             torch_file = edf_file + f'_istart_{istart:d}_label{label:d}.pt'
         else:
             label = -1
-            #torch_file = edf_file[0:4] + '/' + edf_file[18:-4].replace('/','_') + f'_istart_{istart:d}.pt'
             torch_file = edf_file[0:3] + '/' + edf_file[18:].replace('/','_') + f'_istart_{istart:d}.pt'
 
         # Caching
@@ -79,7 +75,6 @@ class TUHDataset(Dataset):
             data = torch.load(os.path.join(self.file_path, torch_file))
             if self.cache_size + torch.numel(data) < self.max_cache_size:
                 if (data.dtype == torch.float32):
-                    # THINK: Make sure all files are stored in (appropriate) 16-bit format
                     assert False
                     data = data.to(torch.float16)
                 self.file_cache[torch_file] = data
@@ -97,7 +92,7 @@ class TUHDataset(Dataset):
                 istart2 = int(lb + torch.rand(1)*(ub - lb))
                 data2 = data[:, istart2:(istart2 + n_samples)]
         else:
-            # Starting point of segment is fixed (obsolete)
+            # Starting point of segment is fixed
             assert not self.paired_mode # Not implemented for paired-mode yet
             b_start = self.segments[idx][2]
             istart = int(b_start*self.sampling_rate)
@@ -144,7 +139,6 @@ class EvalDataset(Dataset):
         return self.total_blocks
 
     def __getitem__(self, idx):
-        # THINK: Can use binary search to locate (patient-session-test) from idx
         found = False
         for i in range(len(self.segments)):
             if idx >= self.segments[i][3][0] and idx < self.segments[i][3][1]:
@@ -175,7 +169,7 @@ class EvalDataset(Dataset):
                 break
         assert(found)
         rec_id = self._getfilename(self.segments[i])
-        seg = (ipos, ipos + self.segment_duration*self.sampling_rate, 0, label, rec_id) # THINK: No need to return the label twice!
+        seg = (ipos, ipos + self.segment_duration*self.sampling_rate, 0, label, rec_id)
         return data.to(torch.float32), label, seg
 
     def clear_cache():
@@ -205,6 +199,7 @@ class SienaEvalDataset(EvalDataset):
         torch_file = segment[0] + '-' + segment[1]
         return torch_file
 
+
 class SeizeIT1EvalDataset(EvalDataset):
     def __init__(self, dataset_path, segments, segment_duration, t_shift, sampling_rate):
         self.dataset = "SeizeIT1"
@@ -213,4 +208,3 @@ class SeizeIT1EvalDataset(EvalDataset):
     def _getfilename(self, segment):
         torch_file = segment[0] + '_' + segment[1]
         return torch_file
-

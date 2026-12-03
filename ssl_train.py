@@ -74,6 +74,8 @@ def get_arguments():
     parser.add_argument("--eval-freq", type=int, default=25,
                         help='Evaluation frequency for validation set (epochs)')
     parser.add_argument("--verbose", type=int, default=1)
+    parser.add_argument("--cache-size", type=float, default=5E9,
+                        help="Maximum number of cached EEG samples (default 5E9)")
     return parser
 
 def get_config():
@@ -124,7 +126,7 @@ def get_dataloaders(args, config):
     train_dataset_ssl = TUHDataset(path_train, args.ssl_trainset, train_segments,
                                    segment_duration=config.getfloat('eeg', 'segment_duration'),
                                    sampling_rate=config.getint('eeg', 'resampling_rate'),
-                                   cache=12E9, random_crop=True, paired_mode=True)
+                                   cache=args.cache_size, random_crop=True, paired_mode=True)
 
     # Class balancing during linear probing (optional) within each mini-batch obtained by weighted random sampling
     # Source: https://discuss.pytorch.org/t/balanced-sampling-between-classes-with-torchvision-dataloader/2703/9
@@ -147,7 +149,7 @@ def get_dataloaders(args, config):
     train_dataset_linprobe = TUHDataset(os.path.join(config['datasets']['path_tusz'], 'train'), 'tusz', train_segments_tusz,
                                         segment_duration=config.getfloat('eeg', 'segment_duration'), 
                                         sampling_rate=config.getint('eeg', 'resampling_rate'),
-                                        random_crop=True, cache='inf')
+                                        random_crop=True, cache=args.cache_size)
     if args.verbose > 0:
         print("SSL")
         print("   Cropping:", train_dataset_ssl.random_crop)
@@ -167,7 +169,7 @@ def get_dataloaders(args, config):
     expanded_val_segments=expand_segments(val_segments, config.getfloat('eeg', 'segment_duration'))
     val_dataset_full = TUHDataset(os.path.join(config['datasets']['path_tusz'], 'dev'), 'tusz',
                                   expanded_val_segments, config.getfloat('eeg', 'segment_duration'), 
-                                  sampling_rate=config.getint('eeg', 'resampling_rate'), random_crop=False, cache='inf')
+                                  sampling_rate=config.getint('eeg', 'resampling_rate'), random_crop=False, cache=args.cache_size)
     val_loader_full = DataLoader(val_dataset_full, batch_size=args.batch_size, num_workers=0)
     print("Validation set caching:", val_dataset_full.max_cache_size/1e9, "(x1E9)")
     
@@ -269,12 +271,12 @@ def main(args, config):
             model_with_linearprobe = torch.nn.Sequential(model.feat_ext, lin_clf)
             y_true, y_pred, val_loss = eval_classifier(model_with_linearprobe, torch.nn.BCEWithLogitsLoss(),
                                                        val_loader_full, args.device)
-            sens, spec, prec, f1_score, auc = metrics(y_true, y_pred)
-            stats = dict(sens=sens, spec=spec, prec=prec, f1_score=f1_score, auc=auc)
+            sens, spec, prec, f1_score, ap_score = metrics(y_true, y_pred)
+            stats = dict(sens=sens, spec=spec, prec=prec, f1_score=f1_score, ap_score=ap_score)
             print(json.dumps(stats), file=log_file)
             print(f'  Dev  ({100*args.label_frac:1.0f}% of labels): loss={val_loss:1.3f}, ' +
                   f'sens={sens:1.3f}, spec={spec:1.3f}, ' +
-                  f'prec={prec:1.3f}, f1_score={f1_score:1.3f}, AUC={auc:1.3f}')
+                  f'prec={prec:1.3f}, f1_score={f1_score:1.3f}, PR-AUC={ap_score:1.3f}')
 
         if (epoch + 1) % args.checkpoint_freq == 0:
             print("  Saving checkpoint")

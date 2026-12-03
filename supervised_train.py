@@ -62,6 +62,8 @@ def get_arguments():
     parser.add_argument("--eval-freq", type=int, default=25,
                         help='Evaluation frequency for validation set (epochs)')
     parser.add_argument("--verbose", type=int, default=1)
+    parser.add_argument("--cache-size", type=float, default=5E9,
+                        help="Maximum number of cached EEG samples (default 5E9)")
 
     # Evaluation
     parser.add_argument('--fast-validation', type=int, default=1,
@@ -100,7 +102,7 @@ def get_dataloaders(args, config):
     train_dataset = TUHDataset(path_tusz / "train", 'tusz', train_segments_tusz,
                                segment_duration=config.getfloat('eeg', 'segment_duration'),
                                sampling_rate=config.getint('eeg', 'resampling_rate'),
-                               cache='inf', random_crop=True, paired_mode=False)
+                               cache=args.cache_size, random_crop=True, paired_mode=False)
 
     # Class balancing obtained with weighted random sampling
     # Source: https://discuss.pytorch.org/t/balanced-sampling-between-classes-with-torchvision-dataloader/2703/9
@@ -133,7 +135,7 @@ def get_dataloaders(args, config):
         val_dataset = TUHDataset(path_tusz / 'dev', 'tusz', expanded_val_segments,
                                  config.getfloat('eeg', 'segment_duration'), 
                                  sampling_rate=config.getint('eeg', 'resampling_rate'),
-                                 random_crop=False, paired_mode=False, cache='inf')
+                                 random_crop=False, paired_mode=False, cache=args.cache_size)
         print("Validation set caching:", val_dataset.max_cache_size/1e9, "(x1E9)")
     else:
         # Sliding window approach where segments are shifted by 1 second. This is costly during training
@@ -148,7 +150,7 @@ def get_dataloaders(args, config):
         test_dataset = TUHDataset(path_tusz / 'eval', 'tusz', expanded_test_segments,
                                   config.getfloat('eeg', 'segment_duration'), 
                                   sampling_rate=config.getint('eeg', 'resampling_rate'),
-                                  random_crop=False, paired_mode=False, cache='inf')
+                                  random_crop=False, paired_mode=False, cache=args.cache_size)
         print("Test set caching:", test_dataset.max_cache_size/1E9, "(x1E9)")
     else:
         test_segments_sliding = create_sliding_segments(test_segments, 'tusz-test', config.getfloat('eeg', 'segment_duration'), t_shift)
